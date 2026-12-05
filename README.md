@@ -14,13 +14,13 @@ Downsides or flaws:
 
 Usage (**RUN** from an **ELEVATED** `Command Prompt` or `Terminal`):
 
-    `HLDS.Auto.Run.X64.EXE --i`    :  Install (AUTORUN @ BOOT) and **START** now.
-    `HLDS.Auto.Run.X64.EXE --i-ns` :  Install (AUTORUN @ BOOT) **WITHOUT** starting now.
-    `HLDS.Auto.Run.X64.EXE --u`    :  **STOP** and **REMOVE** the service.
+    HLDS.Auto.Run.X64.EXE --i    :  Install (AUTORUN @ BOOT) and START now.
+    HLDS.Auto.Run.X64.EXE --i-ns :  Install (AUTORUN @ BOOT) WITHOUT starting now.
+    HLDS.Auto.Run.X64.EXE --u    :  STOP and REMOVE the service.
 
-    `HLDS.Auto.Run.X64.EXE /q --i`    :  Install (AUTORUN @ BOOT) and **START** now  *(without 'PRESS A KEY TO EXIT' prompt)*.
-    `HLDS.Auto.Run.X64.EXE /q --i-ns` :  Install (AUTORUN @ BOOT) **WITHOUT** starting now  *(without 'PRESS A KEY TO EXIT' prompt)*.
-    `HLDS.Auto.Run.X64.EXE /q --u`    :  **STOP** and **REMOVE** the service  *(without 'PRESS A KEY TO EXIT' prompt)*.
+    HLDS.Auto.Run.X64.EXE /q --i    :  Install (AUTORUN @ BOOT) and START now  (without 'PRESS A KEY TO EXIT' prompt).
+    HLDS.Auto.Run.X64.EXE /q --i-ns :  Install (AUTORUN @ BOOT) WITHOUT starting now  (without 'PRESS A KEY TO EXIT' prompt).
+    HLDS.Auto.Run.X64.EXE /q --u    :  STOP and REMOVE the service  (without 'PRESS A KEY TO EXIT' prompt).
 
 Configure `HLDS.Auto.Run.X64.INI` before installing the program as a **Windows service**!
 
