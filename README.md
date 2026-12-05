@@ -1,5 +1,5 @@
 # HLDS.Auto.Run.X64
-* https://forums.alliedmods.net/showthread.php?p=2847487 (see on **AlliedModders**)
+* https://forums.alliedmods.net/showthread.php?p=2847487 (see on **AlliedModders**).
 * Helps running `HLDS.exe` or `SRCDS.exe` as a **Windows service**.
 
 This program allows you to:
