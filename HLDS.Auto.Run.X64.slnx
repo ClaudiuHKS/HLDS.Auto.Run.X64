@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="HLDS.Auto.Run.X64.vcxproj" Id="6d80b59d-df65-4a7d-8715-5a1446757853" />
+</Solution>
