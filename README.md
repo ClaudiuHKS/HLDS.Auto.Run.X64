@@ -30,3 +30,7 @@ Install and use **openHLSW** to still be able to access your server's `console` 
 
 - https://forums.alliedmods.net/showthread.php?t=353309
 - https://github.com/DennisPohlmann/openHLSW/releases/download/v0.10.1/openhlsw-v0.10.1-windows-x64.msi
+
+Download & install the prerequisites if willing to download the `PORTABLE` edition:
+- https://aka.ms/vc14/vc_redist.x86.exe
+- https://aka.ms/vc14/vc_redist.x64.exe
