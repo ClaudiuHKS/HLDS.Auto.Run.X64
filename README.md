@@ -36,3 +36,7 @@ Install and use **openHLSW** to still be able to access your server's `console` 
 Download & install the prerequisites if willing to download the `PORTABLE` edition:
 - https://aka.ms/vc14/vc_redist.x86.exe
 - https://aka.ms/vc14/vc_redist.x64.exe
+
+Further thing(s) you can do:
+- Update "processor scheduling" on your hosting Windows PC to prioritize background services (if apps. no longer used).
+<img width="1051" height="808" alt="winbsperf" src="https://github.com/user-attachments/assets/aab13634-f37b-473a-804e-46854a6b5b5e" />
