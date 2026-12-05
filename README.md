@@ -27,8 +27,9 @@ Configure `HLDS.Auto.Run.X64.INI` before installing the program as a **Windows s
 If using this program, `hlds.exe` or `srcds.exe` will be completely hidden from the Desktop and will fully lack user interaction.
 
 Install and use **openHLSW** to still be able to access your server's `console` and `chat` via **RCON** login.
-
 - https://forums.alliedmods.net/showthread.php?t=353309
+- https://github.com/DennisPohlmann/openHLSW
+- https://github.com/DennisPohlmann/openHLSW/releases
 - https://github.com/DennisPohlmann/openHLSW/releases/download/v0.10.1/openhlsw-v0.10.1-windows-x64.msi
 
 Download & install the prerequisites if willing to download the `PORTABLE` edition:
