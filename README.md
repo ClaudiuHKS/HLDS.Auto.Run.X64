@@ -8,6 +8,7 @@ This program allows you to:
 - Watch for `hlds.exe` or `srcds.exe` and start it automatically when it shuts down unexpectedly.
 - Run `hlds.exe` or `srcds.exe` when the computer starts, even if **Administrator** or any other user hasn't logged in yet.
 - Always automatically update `hlds.exe` or `srcds.exe` before attempting to start it up with `SteamCMD` **(optional)**.
+- All users, including **Administrator**, can be then <ins>logged out safely</ins> from the machine **freeing** a lot of CPU and RAM.
 
 Downsides or flaws:
 - Only useful for computers that run **one** `hlds.exe` or `srcds.exe` instance.
