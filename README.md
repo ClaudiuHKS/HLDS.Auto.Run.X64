@@ -1,17 +1,17 @@
 # HLDS.Auto.Run.X64
 * https://forums.alliedmods.net/showthread.php?p=2847487 (see on **AlliedModders**).
-* Helps running `HLDS.exe` or `SRCDS.exe` as a **Windows service**.
+* Helps running `HLDS.exe` or `SRCDS.exe` as **Windows services**.
 
 This program allows you to:
-- Run `hlds.exe` or `srcds.exe` in session **0** (as **SYSTEM** account) on **Windows** and **Windows Server** operating systems.
+- Run `hlds.exe` or `srcds.exe` in session **0** (as **SYSTEM** account) on **Windows** and **Windows Server** operating systems via a Windows *service*.
 - Run `hlds.exe` or `srcds.exe` without any user interaction and completely hidden from the Desktop.
-- Watch for `hlds.exe` or `srcds.exe` and start it automatically when it shuts down unexpectedly.
-- Run `hlds.exe` or `srcds.exe` when the computer starts, even if **Administrator** or any other user hasn't logged in yet.
-- Always automatically update `hlds.exe` or `srcds.exe` before attempting to start it up with `SteamCMD` **(optional)**.
-- All users, including **Administrator**, can be then <ins>logged out safely</ins> from the machine **freeing** a lot of CPU and RAM.
+- Continuously watch for `hlds.exe` or `srcds.exe` and start it automatically when it shuts down unexpectedly.
+- Run `hlds.exe` or `srcds.exe` when the computer starts, even if the **Administrator** or any other user hasn't logged in yet.
+- Always automatically update `hlds.exe` or `srcds.exe` before attempting to start it up by using `SteamCMD` **(optional)**.
+- All users, including the **Administrator**, can be then <ins>logged out safely</ins> from the machine **freeing** a lot of CPU and RAM.
 
 Downsides or flaws:
-- Only useful for computers that run **one** `hlds.exe` or `srcds.exe` instance.
+- For computers that run **multiple** `hlds.exe` or `srcds.exe` instances, **multiple** instances of the service will be <ins>required</ins>.
 - Will cause `hlds.exe` or `srcds.exe` run without a visible window and without any kind of user interaction.
 
 Usage (**RUN** from an **ELEVATED** `Command Prompt` or `Terminal`):
@@ -39,5 +39,6 @@ Download & install the prerequisites if willing to download the `PORTABLE` editi
 - https://aka.ms/vc14/vc_redist.x64.exe
 
 Further thing(s) you can do:
-- Update "processor scheduling" on your hosting Windows PC to prioritize background services (if apps. no longer used).
+- You can always use Windows' `services.msc` tool to switch between all **4** available startup types (automatic, delayed, manual and never).
+- Update **processor scheduling** on your hosting Windows PC to prioritize <ins>background services</ins> (if apps. no longer used).
 <img width="1051" height="808" alt="winbsperf" src="https://github.com/user-attachments/assets/aab13634-f37b-473a-804e-46854a6b5b5e" />
