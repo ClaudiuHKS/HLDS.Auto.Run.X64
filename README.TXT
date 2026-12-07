@@ -1,14 +1,15 @@
 
 This program allows you to:
-- Run hlds.exe or srcds.exe in session 0 (as SYSTEM account) on Windows and Windows Server operating systems.
+- Run hlds.exe or srcds.exe in session 0 (as SYSTEM account) on Windows and Windows Server operating systems via a Windows service.
 - Run hlds.exe or srcds.exe without any user interaction and completely hidden from the Desktop.
-- Watch for hlds.exe or srcds.exe and start it automatically when it shuts down unexpectedly.
-- Run hlds.exe or srcds.exe when the computer starts, even if Administrator or any other user hasn't logged in yet.
-- Always automatically update hlds.exe or srcds.exe before attempting to start it up with SteamCMD (optional).
+- Continuously watch for hlds.exe or srcds.exe and start it automatically when it shuts down unexpectedly.
+- Run hlds.exe or srcds.exe when the computer starts, even if the Administrator or any other user hasn't logged in yet.
+- Always automatically update hlds.exe or srcds.exe before attempting to start it up by using SteamCMD (optional).
+- All users, including the Administrator, can be then logged out safely from the machine freeing a lot of CPU and RAM.
 
 Downsides or flaws:
-- Only useful for computers that run one hlds.exe or srcds.exe instance.
-- Will cause hlds.exe or srcds.exe run without a visible window and without any kind of user interaction.
+- For computers that run multiple hlds.exe or srcds.exe instances, multiple instances of the service will be required.
+- Will cause hlds.exe or srcds.exe to run without a visible window and without any kind of user interaction.
 
 Usage (RUN from an ELEVATED Command Prompt or Terminal):
 
@@ -28,3 +29,10 @@ Install and use openHLSW to still be able to access your server's console and ch
 
 - https://forums.alliedmods.net/showthread.php?t=353309
 - https://github.com/DennisPohlmann/openHLSW/releases/download/v0.10.1/openhlsw-v0.10.1-windows-x64.msi
+
+Prerequisites (install them if needed):
+
+- vc_redist.x86.exe @ https://aka.ms/vc14/vc_redist.x86.exe
+- vc_redist.x64.exe @ https://aka.ms/vc14/vc_redist.x64.exe
+
+You can always use Windows' "services.msc" tool to switch between all 4 available startup types (automatica, delayed, manual and never).
