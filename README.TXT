@@ -35,4 +35,4 @@ Prerequisites (install them if needed):
 - vc_redist.x86.exe @ https://aka.ms/vc14/vc_redist.x86.exe
 - vc_redist.x64.exe @ https://aka.ms/vc14/vc_redist.x64.exe
 
-You can always use Windows' "services.msc" tool to switch between all 4 available startup types (automatica, delayed, manual and never).
+You can always use Windows' "services.msc" tool to switch between all 4 available startup types (automatic, delayed, manual and never).

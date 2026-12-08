@@ -6,14 +6,15 @@
 #include "nlohmann/json.hpp"
 
 #include <mutex>
-#include <thread>
 #include <fstream>
 #include <iostream>
 
 #include <Windows.h>
-#include <winternl.h>
+#include <TlHelp32.h>
 #include <ShlObj.h>
 #include <UserEnv.h>
+
+#include <winternl.h>
 
 constexpr wchar_t kSvcName[] = L"HLDS.Auto.Run.X64";
 constexpr wchar_t kSvcDisplayName[] = L"HLDS.Auto.Run.X64";
@@ -427,174 +428,134 @@ auto WidenJson(const char* Key)
     return ::WidenString(::g_Config[Key].get_ref < const ::std::string& >());
 }
 
-::_SYSTEM_BASICPROCESS_INFORMATION* InternEnumBasicProcs()
-{
-    static bool Once = false;
-    static ::std::vector < unsigned char > Buffer{};
-    static ::_SYSTEM_BASICPROCESS_INFORMATION* sysInfo = nullptr;
-    static unsigned long Size = 0;
-    static unsigned long realSize = 0;
-    sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)Buffer.data();
-    if (false == Once)
-    {
-        Size = (unsigned long)(Buffer.size());
-        Once = true;
-    }
-    if (NT_SUCCESS(::NtQuerySystemInformation(::SystemBasicProcessInformation, sysInfo, Size, &realSize)))
-    {
-        sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)((::size_t)sysInfo + sysInfo->NextEntryOffset);
-        return sysInfo;
-    }
-    if (realSize > Size)
-    {
-        Buffer.resize(realSize);
-        Size = realSize;
-        sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)Buffer.data();
-        if (NT_SUCCESS(::NtQuerySystemInformation(::SystemBasicProcessInformation, sysInfo, Size, &realSize)))
-        {
-            sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)((::size_t)sysInfo + sysInfo->NextEntryOffset);
-            return sysInfo;
-        }
-        if (realSize > Size)
-        {
-            Buffer.resize(realSize);
-            Size = realSize;
-        }
-    }
-    return nullptr;
-}
-
 auto IsProcRunning(const wchar_t* Name, bool usePort = false, unsigned int Port = 0,
     bool canSkip = false, unsigned long sleepMsec = 0)
 {
-    auto sysInfo = ::InternEnumBasicProcs();
-    if (!sysInfo)
+    const auto Procs = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (INVALID_HANDLE_VALUE == Procs)
     {
-        ::Log() << L"IsProcRunning(): InternEnumBasicProcs() failed.\n";
+        ::Log() << L"IsProcRunning(): CreateToolhelp32Snapshot() failed.\n";
         return false;
     }
-    while (canSkip ? !::g_Stopping.load() : true)
+    if (sleepMsec > 0)
     {
-        const auto imageName = sysInfo->ImageName.Buffer;
-        if (!imageName || '\000' == *imageName)
+        ::std::this_thread::sleep_for(::std::chrono::milliseconds(sleepMsec));
+    }
+    static ::tagPROCESSENTRY32W Entry{};
+    Entry.dwSize = sizeof Entry;
+    if (FALSE == ::Process32FirstW(Procs, &Entry))
+    {
+        ::Log() << L"IsProcRunning(): Process32FirstW() failed.\n";
+        ::CloseHandle(Procs);
+        return false;
+    }
+    do
+    {
+        const auto exeName = Entry.szExeFile;
+        if ('\000' == *exeName || ::_wcsicmp(exeName, Name))
         {
-            if (0 == sysInfo->NextEntryOffset)
-            {
-                return false;
-            }
-            sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)((::size_t)sysInfo + sysInfo->NextEntryOffset);
             if (sleepMsec > 0)
             {
                 ::std::this_thread::sleep_for(::std::chrono::milliseconds(sleepMsec));
             }
             continue;
         }
-        if (0 == ::_wcsicmp(imageName, Name))
+        if (!usePort)
         {
-            if (!usePort)
-            {
-                return true;
-            }
-            unsigned int portArg = 0;
-            const auto Args = ::ReadProcessArgs((unsigned long)((::size_t)(sysInfo->UniqueProcessId)), 10);
-            if (::FindPort(Args, portArg) && portArg == Port)
-            {
-                return true;
-            }
+            ::CloseHandle(Procs);
+            return true;
         }
-        if (0 == sysInfo->NextEntryOffset)
+        unsigned int portArg = 0;
+        const auto Args = ::ReadProcessArgs(Entry.th32ProcessID, 10);
+        if (::FindPort(Args, portArg) && portArg == Port)
         {
-            return false;
+            ::CloseHandle(Procs);
+            return true;
         }
-        sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)((::size_t)sysInfo + sysInfo->NextEntryOffset);
         if (sleepMsec > 0)
         {
             ::std::this_thread::sleep_for(::std::chrono::milliseconds(sleepMsec));
         }
-    }
+    } while (::Process32NextW(Procs, &Entry) && (canSkip ? !::g_Stopping.load() : true));
+    ::CloseHandle(Procs);
     return false;
 }
 
 auto TerminateProc(const wchar_t* Name, bool usePort = false, unsigned int Port = 0)
 {
-    auto sysInfo = ::InternEnumBasicProcs();
-    if (!sysInfo)
+    const auto Procs = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (INVALID_HANDLE_VALUE == Procs)
     {
-        ::Log() << L"TerminateProc(): InternEnumBasicProcs() failed.\n";
+        ::Log() << L"TerminateProc(): CreateToolhelp32Snapshot() failed.\n";
         return;
     }
-    while (true)
+    ::tagPROCESSENTRY32W Entry{};
+    Entry.dwSize = sizeof Entry;
+    if (FALSE == ::Process32FirstW(Procs, &Entry))
     {
-        const auto imageName = sysInfo->ImageName.Buffer;
-        if (!imageName || '\000' == *imageName)
+        ::Log() << L"TerminateProc(): Process32FirstW() failed.\n";
+        ::CloseHandle(Procs);
+        return;
+    }
+    do
+    {
+        const auto exeName = Entry.szExeFile;
+        if ('\000' == *exeName || ::_wcsicmp(exeName, Name))
         {
-            if (0 == sysInfo->NextEntryOffset)
-            {
-                return;
-            }
-            sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)((::size_t)sysInfo + sysInfo->NextEntryOffset);
             continue;
         }
-        if (0 == ::_wcsicmp(imageName, Name))
+        void* Proc = nullptr;
+        const auto procId = Entry.th32ProcessID;
+        if (usePort)
         {
-            void* Proc = nullptr;
-            const auto procId = (unsigned long)((::size_t)(sysInfo->UniqueProcessId));
-            if (usePort)
+            Proc = ::OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
+                FALSE, procId);
+        }
+        else
+        {
+            Proc = ::OpenProcess(PROCESS_TERMINATE, FALSE, procId);
+        }
+        if (Proc)
+        {
+            if (!usePort)
             {
-                Proc = ::OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
-                    FALSE, procId);
+                ::TerminateProcess(Proc, EXIT_SUCCESS);
+                ::Log() << L"TerminateProc(): Terminated a '" << Name << L"' instance (PID " << procId << L").\n";
             }
             else
             {
-                Proc = ::OpenProcess(PROCESS_TERMINATE, FALSE, procId);
-            }
-            if (Proc)
-            {
-                if (!usePort)
+                const auto Args = ::ReadProcessArgs(Proc);
+                unsigned int portArg = 0;
+                if (::FindPort(Args, portArg) && Port == portArg)
                 {
                     ::TerminateProcess(Proc, EXIT_SUCCESS);
-                    ::Log() << L"TerminateProc(): Terminated a '" << Name
-                        << L"' instance (PID " << procId << L").\n";
+                    ::Log() << L"TerminateProc(): Terminated a '" << Name <<
+                        L"' instance (PID " << procId << L") (PORT " << Port << L").\n";
                 }
                 else
                 {
-                    const auto Args = ::ReadProcessArgs(Proc);
-                    unsigned int portArg = 0;
-                    if (::FindPort(Args, portArg) && Port == portArg)
-                    {
-                        ::TerminateProcess(Proc, EXIT_SUCCESS);
-                        ::Log() << L"TerminateProc(): Terminated a '" << Name
-                            << L"' instance (PID " << procId << L") (PORT " << Port << L").\n";
-                    }
-                    else
-                    {
-                        ::Log() << L"TerminateProc(): Skipping a '" << Name << L"' instance (PID "
-                            << procId << L"). Different port parameters or process already closing.\n";
-                    }
+                    ::Log() << L"TerminateProc(): Skipping a '" << Name << L"' instance (PID "
+                        << procId << L"). Different port parameters or process already closing.\n";
                 }
-                ::CloseHandle(Proc);
+            }
+            ::CloseHandle(Proc);
+        }
+        else
+        {
+            const auto Error = ::GetLastError();
+            if (!usePort)
+            {
+                ::Log() << L"TerminateProc(): Failed opening a '" << Name << L"' instance (PID "
+                    << procId << L") (PORT " << Port << L"). Error code: '" << Error << L"'.\n";
             }
             else
             {
-                const auto Error = ::GetLastError();
-                if (!usePort)
-                {
-                    ::Log() << L"TerminateProc(): Failed opening a '" << Name << L"' instance (PID "
-                        << procId << L") (PORT " << Port << L"). Error code: '" << Error << L"'.\n";
-                }
-                else
-                {
-                    ::Log() << L"TerminateProc(): Failed opening a '" << Name << L"' instance (PID "
-                        << procId << L"). Error code: '" << Error << L"'.\n";
-                }
+                ::Log() << L"TerminateProc(): Failed opening a '" << Name << L"' instance (PID "
+                    << procId << L"). Error code: '" << Error << L"'.\n";
             }
         }
-        if (0 == sysInfo->NextEntryOffset)
-        {
-            return;
-        }
-        sysInfo = (::_SYSTEM_BASICPROCESS_INFORMATION*)((::size_t)sysInfo + sysInfo->NextEntryOffset);
-    }
+    } while (::Process32NextW(Procs, &Entry));
+    ::CloseHandle(Procs);
 }
 
 auto SetSvcState(unsigned long State, unsigned long waitHintMsec = 0)

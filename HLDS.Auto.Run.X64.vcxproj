@@ -149,7 +149,7 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>USERENV.LIB;NTDLL.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>NTDLL.LIB;USERENV.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
       <LinkStatus>
       </LinkStatus>
       <LinkErrorReporting>SendErrorReport</LinkErrorReporting>
@@ -195,7 +195,7 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>USERENV.LIB;NTDLL.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>NTDLL.LIB;USERENV.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
       <LinkStatus>false</LinkStatus>
       <LinkErrorReporting>SendErrorReport</LinkErrorReporting>
     </Link>
