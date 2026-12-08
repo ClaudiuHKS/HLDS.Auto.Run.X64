@@ -35,6 +35,7 @@ constexpr wchar_t kSvcCompany[] = L"Hattrick Industries®";
 ::std::wstring g_svCmdLine{};
 ::std::wofstream g_logFile{};
 ::std::mutex g_logMutex{};
+::std::mutex g_mainMutex{};
 ::nlohmann::json g_Config{};
 bool g_Log = false;
 bool g_HLDS = false;
@@ -64,7 +65,7 @@ public:
         {
             return;
         }
-        ::std::lock_guard < ::std::mutex > Lock(::g_logMutex);
+        const ::std::lock_guard < ::std::mutex > Lock(::g_logMutex);
         ::g_logFile.open(::g_logFilePath, m_openMode);
         if (::g_logFile.is_open())
         {
@@ -99,6 +100,111 @@ private:
     ::std::wofstream::openmode m_openMode = ::std::wofstream::out | ::std::wofstream::app;
     bool m_Time = true;
 };
+
+void SetupProcess(void*& Proc, bool alterExecutionSpeed, bool slowExecutionSpeed,
+    bool alterPriorityBoost, bool slowPriorityBoost, bool alterPriorityClass,
+    unsigned long priorityClass, bool alterMemPriority, unsigned long memPriority)
+{
+    if (alterPriorityClass)
+    {
+        ::SetPriorityClass(Proc, priorityClass);
+    }
+    if (alterPriorityBoost)
+    {
+        ::SetProcessPriorityBoost(Proc, slowPriorityBoost ? TRUE : FALSE);
+    }
+    if (alterExecutionSpeed)
+    {
+        ::_PROCESS_POWER_THROTTLING_STATE Info{};
+        Info.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+        Info.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
+            PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+        if (slowExecutionSpeed)
+        {
+            Info.StateMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
+                PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+        }
+        else
+        {
+            Info.StateMask = 0;
+        }
+        ::SetProcessInformation(Proc, ::ProcessPowerThrottling, &Info, sizeof Info);
+    }
+    if (alterMemPriority)
+    {
+        ::_MEMORY_PRIORITY_INFORMATION Info{};
+        Info.MemoryPriority = memPriority;
+        ::SetProcessInformation(Proc, ::ProcessMemoryPriority, &Info, sizeof Info);
+    }
+}
+
+void SetupSteam(void*& Proc)
+{
+    bool slowPriorityBoost = false;
+    bool slowExecutionSpeed = false;
+    unsigned long priorityClass = NORMAL_PRIORITY_CLASS;
+    unsigned long memPriority = MEMORY_PRIORITY_NORMAL;
+    if (::g_steamFlags & REALTIME_PRIORITY_CLASS)
+    {
+        priorityClass = REALTIME_PRIORITY_CLASS;
+    }
+    else if (::g_steamFlags & HIGH_PRIORITY_CLASS)
+    {
+        priorityClass = HIGH_PRIORITY_CLASS;
+    }
+    else if (::g_steamFlags & ABOVE_NORMAL_PRIORITY_CLASS)
+    {
+        priorityClass = ABOVE_NORMAL_PRIORITY_CLASS;
+    }
+    else if (::g_steamFlags & BELOW_NORMAL_PRIORITY_CLASS)
+    {
+        priorityClass = BELOW_NORMAL_PRIORITY_CLASS;
+        memPriority = MEMORY_PRIORITY_MEDIUM;
+    }
+    else if (::g_steamFlags & IDLE_PRIORITY_CLASS)
+    {
+        priorityClass = IDLE_PRIORITY_CLASS;
+        memPriority = MEMORY_PRIORITY_VERY_LOW;
+        slowPriorityBoost = true;
+        slowExecutionSpeed = true;
+    }
+    ::SetupProcess(Proc, true, slowExecutionSpeed, true, slowPriorityBoost,
+        true, priorityClass, true, memPriority);
+}
+
+void SetupServer(void*& Proc)
+{
+    bool slowPriorityBoost = false;
+    bool slowExecutionSpeed = false;
+    unsigned long priorityClass = NORMAL_PRIORITY_CLASS;
+    unsigned long memPriority = MEMORY_PRIORITY_NORMAL;
+    if (::g_svFlags & REALTIME_PRIORITY_CLASS)
+    {
+        priorityClass = REALTIME_PRIORITY_CLASS;
+    }
+    else if (::g_svFlags & HIGH_PRIORITY_CLASS)
+    {
+        priorityClass = HIGH_PRIORITY_CLASS;
+    }
+    else if (::g_svFlags & ABOVE_NORMAL_PRIORITY_CLASS)
+    {
+        priorityClass = ABOVE_NORMAL_PRIORITY_CLASS;
+    }
+    else if (::g_svFlags & BELOW_NORMAL_PRIORITY_CLASS)
+    {
+        priorityClass = BELOW_NORMAL_PRIORITY_CLASS;
+        memPriority = MEMORY_PRIORITY_MEDIUM;
+    }
+    else if (::g_svFlags & IDLE_PRIORITY_CLASS)
+    {
+        priorityClass = IDLE_PRIORITY_CLASS;
+        memPriority = MEMORY_PRIORITY_VERY_LOW;
+        slowPriorityBoost = true;
+        slowExecutionSpeed = true;
+    }
+    ::SetupProcess(Proc, true, slowExecutionSpeed, true, slowPriorityBoost,
+        true, priorityClass, true, memPriority);
+}
 
 auto FindPort(const ::std::wstring& Buffer, unsigned int& Port)
 {
@@ -383,7 +489,7 @@ auto PrepCreationFlags(const ::std::string& Buffer)
     {
         Flags |= BELOW_NORMAL_PRIORITY_CLASS;
     }
-    if (Buffer.contains("IDLE_PRIORITY_CLASS"))
+    if (Buffer.contains("IDLE_PRIORITY_CLASS") || Buffer.contains("LOW_PRIORITY_CLASS"))
     {
         Flags |= IDLE_PRIORITY_CLASS;
     }
@@ -434,7 +540,7 @@ auto IsProcRunning(const wchar_t* Name, bool usePort = false, unsigned int Port 
     const auto Procs = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (INVALID_HANDLE_VALUE == Procs)
     {
-        ::Log() << L"IsProcRunning(): CreateToolhelp32Snapshot() failed.\n";
+        ::Log() << L"IsProcRunning(): CreateToolhelp32Snapshot failed.\n";
         return false;
     }
     if (sleepMsec > 0)
@@ -445,9 +551,13 @@ auto IsProcRunning(const wchar_t* Name, bool usePort = false, unsigned int Port 
     Entry.dwSize = sizeof Entry;
     if (FALSE == ::Process32FirstW(Procs, &Entry))
     {
-        ::Log() << L"IsProcRunning(): Process32FirstW() failed.\n";
+        ::Log() << L"IsProcRunning(): Process32FirstW failed.\n";
         ::CloseHandle(Procs);
         return false;
+    }
+    if (sleepMsec > 0)
+    {
+        ::std::this_thread::sleep_for(::std::chrono::milliseconds(sleepMsec));
     }
     do
     {
@@ -466,7 +576,11 @@ auto IsProcRunning(const wchar_t* Name, bool usePort = false, unsigned int Port 
             return true;
         }
         unsigned int portArg = 0;
-        const auto Args = ::ReadProcessArgs(Entry.th32ProcessID, 10);
+        const auto Args = ::ReadProcessArgs(Entry.th32ProcessID, 15);
+        if (sleepMsec > 0)
+        {
+            ::std::this_thread::sleep_for(::std::chrono::milliseconds(sleepMsec));
+        }
         if (::FindPort(Args, portArg) && portArg == Port)
         {
             ::CloseHandle(Procs);
@@ -486,14 +600,14 @@ auto TerminateProc(const wchar_t* Name, bool usePort = false, unsigned int Port 
     const auto Procs = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (INVALID_HANDLE_VALUE == Procs)
     {
-        ::Log() << L"TerminateProc(): CreateToolhelp32Snapshot() failed.\n";
+        ::Log() << L"TerminateProc(): CreateToolhelp32Snapshot failed.\n";
         return;
     }
     ::tagPROCESSENTRY32W Entry{};
     Entry.dwSize = sizeof Entry;
     if (FALSE == ::Process32FirstW(Procs, &Entry))
     {
-        ::Log() << L"TerminateProc(): Process32FirstW() failed.\n";
+        ::Log() << L"TerminateProc(): Process32FirstW failed.\n";
         ::CloseHandle(Procs);
         return;
     }
@@ -599,15 +713,18 @@ unsigned long __stdcall SvcCtrlHandlerEx(unsigned long ctrlCode, unsigned long, 
 
 auto SvcWorker()
 {
+    ::g_curProc = ::GetCurrentProcess();
+    ::SetupProcess(::g_curProc, true, true, true, true, true,
+        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
     while (!::g_Stopping.load())
     {
-        if (!::IsProcRunning(::g_HLDS ? L"hlds.exe" : L"srcds.exe", true, ::g_svPort, true, 10))
+        if (!::IsProcRunning(::g_HLDS ? L"hlds.exe" : L"srcds.exe", true, ::g_svPort, true, 15))
         {
             if (::g_Stopping.load())
             {
                 goto stopThreading;
             }
-            if (!::IsProcRunning(L"steamcmd.exe", false, 0, true, 10))
+            if (!::IsProcRunning(L"steamcmd.exe", false, 0, true, 15))
             {
                 if (::g_Stopping.load())
                 {
@@ -674,6 +791,7 @@ auto SvcWorker()
                     ::g_inhHandles ? TRUE : FALSE, ::g_steamFlags, Environ,
                     ::WidenJson("steamPath").c_str(), &startUpInfo, &procInfo))
                 {
+                    ::SetupSteam(procInfo.hProcess);
                     delete[] cmdLine;
                     while (WAIT_TIMEOUT == ::WaitForSingleObject(procInfo.hProcess, 0))
                     {
@@ -791,6 +909,7 @@ auto SvcWorker()
                     ::g_inhHandles ? TRUE : FALSE, ::g_svFlags, Environ,
                     ::WidenJson("hldsPath").c_str(), &startUpInfo, &procInfo))
                 {
+                    ::SetupServer(procInfo.hProcess);
                     delete[] cmdLine;
                     if (::g_HLDS)
                     {
@@ -846,9 +965,12 @@ stopThreading:
 
 auto SvcWorkerNoUpdate()
 {
+    ::g_curProc = ::GetCurrentProcess();
+    ::SetupProcess(::g_curProc, true, true, true, true, true,
+        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
     while (!::g_Stopping.load())
     {
-        if (!::IsProcRunning(::g_HLDS ? L"hlds.exe" : L"srcds.exe", true, ::g_svPort, true, 10))
+        if (!::IsProcRunning(::g_HLDS ? L"hlds.exe" : L"srcds.exe", true, ::g_svPort, true, 15))
         {
             if (::g_Stopping.load())
             {
@@ -923,6 +1045,7 @@ auto SvcWorkerNoUpdate()
                 ::g_inhHandles ? TRUE : FALSE, ::g_svFlags, Environ,
                 ::WidenJson("hldsPath").c_str(), &startUpInfo, &procInfo))
             {
+                ::SetupServer(procInfo.hProcess);
                 delete[] cmdLine;
                 if (::g_HLDS)
                 {
@@ -966,7 +1089,11 @@ stopThreading:
 
 auto __stdcall SvcMain(unsigned long, wchar_t* [])
 {
+    const ::std::lock_guard < ::std::mutex > Lock(::g_mainMutex);
     ::Log() << L"SvcMain(): Beginning service initialization.\n";
+    ::g_curProc = ::GetCurrentProcess();
+    ::SetupProcess(::g_curProc, true, true, true, true, true,
+        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
     ::g_Status.dwServiceType = ::g_svcRunFlags;
     ::g_statusHandle = ::RegisterServiceCtrlHandlerExW(::g_svcName.c_str(), ::SvcCtrlHandlerEx, nullptr);
     if (!::g_statusHandle)
@@ -1117,7 +1244,6 @@ auto InstallService(bool startNow)
 
 auto UninstallService()
 {
-
     auto svcMgr = ::OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (!svcMgr)
     {
@@ -1184,6 +1310,9 @@ auto EnsureFilePath(const ::std::wstring& filePath)
 int __cdecl wmain(int Args, wchar_t* Arg[])
 {
     ::std::setlocale(LC_ALL, ".UTF-8");
+    ::g_curProc = ::GetCurrentProcess();
+    ::SetupProcess(::g_curProc, true, true, true, true, true,
+        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
     for (unsigned int Iter = 1; Iter < (unsigned int)Args; Iter++)
     {
         ::g_Params = ::g_Params + Arg[Iter] + L" ";
@@ -1349,7 +1478,6 @@ skipLogging:
         return Success ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     ::g_Stopping.store(false);
-    ::g_curProc = ::GetCurrentProcess();
     wchar_t Name[MAX_PATH];
     ::wcsncpy_s(Name, MAX_PATH, ::g_svcName.c_str(), _TRUNCATE);
     const ::_SERVICE_TABLE_ENTRYW svcTableEntry[]
@@ -1365,6 +1493,7 @@ skipLogging:
     };
     if (!::StartServiceCtrlDispatcherW(svcTableEntry))
     {
+        const ::std::lock_guard < ::std::mutex > Lock(::g_mainMutex);
         const auto Error = ::GetLastError();
         if (Error == ERROR_FAILED_SERVICE_CONTROLLER_CONNECT)
         {
@@ -1391,6 +1520,7 @@ skipLogging:
         ::Log() << L"wmain(): Exiting with 'EXIT_FAILURE' error code.\n";
         return EXIT_FAILURE;
     }
+    const ::std::lock_guard < ::std::mutex > Lock(::g_mainMutex);
     ::Log() << L"wmain(): StartServiceCtrlDispatcherW succeeded.\n";
     ::Log() << L"wmain(): Exiting with EXIT_SUCCESS error code.\n";
     return EXIT_SUCCESS;

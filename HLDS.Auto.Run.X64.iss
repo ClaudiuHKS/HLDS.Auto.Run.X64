@@ -1,6 +1,6 @@
 
 #define MyAppNme "HLDS.Auto.Run.X64"
-#define MyAppVer "1.0.0.3"
+#define MyAppVer "1.0.0.4"
 #define MyAppOwn "Hattrick Industries® S.à r.l. et Cie, S.C.A." ; COMPANY
 #define MyAppLnk "mailto:hattrick.claudiuhks@gmail.com" ; CONTACT (CLICKABLE)
 #define MyAppSup "hattrick.claudiuhks@gmail.com" ; CONTACT (NOT CLICKABLE)
