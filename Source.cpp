@@ -50,6 +50,7 @@ unsigned long g_svFlags = 0;
 unsigned long g_steamFlags = 0;
 unsigned long g_svcInsFlags = 0;
 unsigned long g_svcRunFlags = 0;
+unsigned long g_mainPrio = 0;
 void* g_curProc = nullptr;
 
 class Log
@@ -196,6 +197,40 @@ void SetupServer(void*& Proc)
         memPriority = MEMORY_PRIORITY_MEDIUM;
     }
     else if (::g_svFlags & IDLE_PRIORITY_CLASS)
+    {
+        priorityClass = IDLE_PRIORITY_CLASS;
+        memPriority = MEMORY_PRIORITY_VERY_LOW;
+        slowPriorityBoost = true;
+        slowExecutionSpeed = true;
+    }
+    ::SetupProcess(Proc, true, slowExecutionSpeed, true, slowPriorityBoost,
+        true, priorityClass, true, memPriority);
+}
+
+void SetupSelf(void*& Proc)
+{
+    bool slowPriorityBoost = false;
+    bool slowExecutionSpeed = false;
+    unsigned long priorityClass = NORMAL_PRIORITY_CLASS;
+    unsigned long memPriority = MEMORY_PRIORITY_NORMAL;
+    if (::g_mainPrio & REALTIME_PRIORITY_CLASS)
+    {
+        priorityClass = REALTIME_PRIORITY_CLASS;
+    }
+    else if (::g_mainPrio & HIGH_PRIORITY_CLASS)
+    {
+        priorityClass = HIGH_PRIORITY_CLASS;
+    }
+    else if (::g_mainPrio & ABOVE_NORMAL_PRIORITY_CLASS)
+    {
+        priorityClass = ABOVE_NORMAL_PRIORITY_CLASS;
+    }
+    else if (::g_mainPrio & BELOW_NORMAL_PRIORITY_CLASS)
+    {
+        priorityClass = BELOW_NORMAL_PRIORITY_CLASS;
+        memPriority = MEMORY_PRIORITY_MEDIUM;
+    }
+    else if (::g_mainPrio & IDLE_PRIORITY_CLASS)
     {
         priorityClass = IDLE_PRIORITY_CLASS;
         memPriority = MEMORY_PRIORITY_VERY_LOW;
@@ -406,6 +441,36 @@ auto PrepServiceFlags(const ::std::string& Buffer)
     if (Buffer.contains("SERVICE_INTERACTIVE_PROCESS"))
     {
         Flags |= SERVICE_INTERACTIVE_PROCESS;
+    }
+    return Flags;
+}
+
+auto PrepPriorityFlags(const ::std::string& Buffer)
+{
+    unsigned long Flags = 0;
+    if (Buffer.contains("NORMAL_PRIORITY_CLASS"))
+    {
+        Flags |= NORMAL_PRIORITY_CLASS;
+    }
+    if (Buffer.contains("BELOW_NORMAL_PRIORITY_CLASS"))
+    {
+        Flags |= BELOW_NORMAL_PRIORITY_CLASS;
+    }
+    if (Buffer.contains("IDLE_PRIORITY_CLASS") || Buffer.contains("LOW_PRIORITY_CLASS"))
+    {
+        Flags |= IDLE_PRIORITY_CLASS;
+    }
+    if (Buffer.contains("ABOVE_NORMAL_PRIORITY_CLASS"))
+    {
+        Flags |= ABOVE_NORMAL_PRIORITY_CLASS;
+    }
+    if (Buffer.contains("REALTIME_PRIORITY_CLASS"))
+    {
+        Flags |= REALTIME_PRIORITY_CLASS;
+    }
+    if (Buffer.contains("HIGH_PRIORITY_CLASS"))
+    {
+        Flags |= HIGH_PRIORITY_CLASS;
     }
     return Flags;
 }
@@ -713,11 +778,14 @@ unsigned long __stdcall SvcCtrlHandlerEx(unsigned long ctrlCode, unsigned long, 
 
 auto SvcWorker()
 {
-    ::g_curProc = ::GetCurrentProcess();
-    ::SetupProcess(::g_curProc, true, true, true, true, true,
-        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
+    static unsigned char Status = (unsigned char)(0);
     while (!::g_Stopping.load())
     {
+        if (++Status != (unsigned char)(4))
+        {
+            goto skipLoop;
+        }
+        Status = (unsigned char)(0);
         if (!::IsProcRunning(::g_HLDS ? L"hlds.exe" : L"srcds.exe", true, ::g_svPort, true, 15))
         {
             if (::g_Stopping.load())
@@ -965,11 +1033,14 @@ stopThreading:
 
 auto SvcWorkerNoUpdate()
 {
-    ::g_curProc = ::GetCurrentProcess();
-    ::SetupProcess(::g_curProc, true, true, true, true, true,
-        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
+    static unsigned char Status = (unsigned char)(0);
     while (!::g_Stopping.load())
     {
+        if (++Status != (unsigned char)(4))
+        {
+            goto skipLoop;
+        }
+        Status = (unsigned char)(0);
         if (!::IsProcRunning(::g_HLDS ? L"hlds.exe" : L"srcds.exe", true, ::g_svPort, true, 15))
         {
             if (::g_Stopping.load())
@@ -1082,7 +1153,7 @@ auto SvcWorkerNoUpdate()
             }
         }
     skipLoop:
-        ::std::this_thread::sleep_for(::std::chrono::milliseconds(1000));
+        ::std::this_thread::sleep_for(::std::chrono::milliseconds(500));
     }
 stopThreading:
 }
@@ -1091,9 +1162,6 @@ auto __stdcall SvcMain(unsigned long, wchar_t* [])
 {
     const ::std::lock_guard < ::std::mutex > Lock(::g_mainMutex);
     ::Log() << L"SvcMain(): Beginning service initialization.\n";
-    ::g_curProc = ::GetCurrentProcess();
-    ::SetupProcess(::g_curProc, true, true, true, true, true,
-        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
     ::g_Status.dwServiceType = ::g_svcRunFlags;
     ::g_statusHandle = ::RegisterServiceCtrlHandlerExW(::g_svcName.c_str(), ::SvcCtrlHandlerEx, nullptr);
     if (!::g_statusHandle)
@@ -1310,9 +1378,8 @@ auto EnsureFilePath(const ::std::wstring& filePath)
 int __cdecl wmain(int Args, wchar_t* Arg[])
 {
     ::std::setlocale(LC_ALL, ".UTF-8");
+    ::g_Stopping.store(false);
     ::g_curProc = ::GetCurrentProcess();
-    ::SetupProcess(::g_curProc, true, true, true, true, true,
-        IDLE_PRIORITY_CLASS, true, MEMORY_PRIORITY_VERY_LOW);
     for (unsigned int Iter = 1; Iter < (unsigned int)Args; Iter++)
     {
         ::g_Params = ::g_Params + Arg[Iter] + L" ";
@@ -1370,6 +1437,7 @@ int __cdecl wmain(int Args, wchar_t* Arg[])
     ::g_svFlags = ::PrepCreationFlags(::g_Config["serverFlags"].get_ref < const ::std::string& >());
     ::g_svcInsFlags = ::PrepServiceFlags(::g_Config["svcInsFlags"].get_ref < const ::std::string& >());
     ::g_svcRunFlags = ::PrepServiceFlags(::g_Config["svcRunFlags"].get_ref < const ::std::string& >());
+    ::g_mainPrio = ::PrepPriorityFlags(::g_Config["mainPrio"].get_ref < const ::std::string& >());
     ::FindPort(::g_svCmdLine, ::g_svPort);
     if (::g_svcName.empty())
     {
@@ -1383,6 +1451,11 @@ int __cdecl wmain(int Args, wchar_t* Arg[])
     {
         ::g_svFlags |= CREATE_UNICODE_ENVIRONMENT;
     }
+    if (!::g_mainPrio)
+    {
+        ::g_mainPrio = NORMAL_PRIORITY_CLASS;
+    }
+    ::SetupSelf(::g_curProc);
     if (::g_Log)
     {
         ::g_logFilePath = ::ProgramDataPath();
@@ -1477,7 +1550,6 @@ skipLogging:
         }
         return Success ? EXIT_SUCCESS : EXIT_FAILURE;
     }
-    ::g_Stopping.store(false);
     wchar_t Name[MAX_PATH];
     ::wcsncpy_s(Name, MAX_PATH, ::g_svcName.c_str(), _TRUNCATE);
     const ::_SERVICE_TABLE_ENTRYW svcTableEntry[]
