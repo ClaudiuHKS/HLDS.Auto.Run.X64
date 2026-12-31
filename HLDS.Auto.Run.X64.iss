@@ -1,6 +1,6 @@
 
 #define MyAppNme "HLDS.Auto.Run.X64"
-#define MyAppVer "1.0.0.5"
+#define MyAppVer "1.0.0.6"
 #define MyAppOwn "Hattrick Industries® S.à r.l. et Cie, S.C.A." ; COMPANY
 #define MyAppLnk "mailto:hattrick.claudiuhks@gmail.com" ; CONTACT (CLICKABLE)
 #define MyAppSup "hattrick.claudiuhks@gmail.com" ; CONTACT (NOT CLICKABLE)
@@ -10,7 +10,7 @@
 #define MyAppAbv "HLDS.Auto.Run.X64"
 #define MyAppArc "x64" ; EITHER x64 OR x86 (x SHOULD BE LOWERCASE)
 #define MyAppCpu "AVX2"
-#define MyAppCom "Auto starts (and updates, if wanted as well) hlds.exe or srcds.exe, even if the administrator hasn't logged in yet."
+#define MyAppCom "Auto starts (and updates, if wanted as well) hlds.exe or srcds.exe, even if the Administrator hasn't logged in yet."
 
 [Setup]
 AppId={{7F144969-C6A7-2ED9-87E4-5615FCED0384}

@@ -145,11 +145,12 @@
       <CallingConvention>VectorCall</CallingConvention>
       <ErrorReporting>Send</ErrorReporting>
       <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
+      <AdditionalIncludeDirectories>.\;</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>NTDLL.LIB;USERENV.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>WS2_32.LIB;NTDLL.LIB;USERENV.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
       <LinkStatus>
       </LinkStatus>
       <LinkErrorReporting>SendErrorReport</LinkErrorReporting>
@@ -191,11 +192,12 @@
       <OpenMPSupport>true</OpenMPSupport>
       <CallingConvention>VectorCall</CallingConvention>
       <ErrorReporting>Send</ErrorReporting>
+      <AdditionalIncludeDirectories>.\;</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>NTDLL.LIB;USERENV.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>WS2_32.LIB;NTDLL.LIB;USERENV.LIB;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
       <LinkStatus>false</LinkStatus>
       <LinkErrorReporting>SendErrorReport</LinkErrorReporting>
     </Link>
@@ -204,9 +206,13 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Logging.cpp" />
+    <ClCompile Include="ProcArgs.cpp" />
     <ClCompile Include="Source.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Logging.h" />
+    <ClInclude Include="ProcArgs.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
